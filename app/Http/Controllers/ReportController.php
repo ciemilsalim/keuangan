@@ -141,6 +141,7 @@ class ReportController extends Controller
         })->values();
 
         $availableYears = $allExpenses
+            ->toBase()
             ->map(fn (Expense $e) => $e->transaction_date ? (int) Carbon::parse($e->transaction_date)->year : (int) now()->year)
             ->push((int) now()->year)
             ->unique()

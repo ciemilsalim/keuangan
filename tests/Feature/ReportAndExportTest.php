@@ -43,4 +43,13 @@ class ReportAndExportTest extends TestCase
         $csvResponse->assertStatus(200);
         $this->assertStringContainsString('.csv', (string) $csvResponse->headers->get('content-disposition'));
     }
+
+    public function test_new_user_with_zero_expenses_can_view_reports_without_error(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/laporan')->assertStatus(200);
+        $this->actingAs($user)->get('/laporan/export/pdf')->assertStatus(200);
+        $this->actingAs($user)->get('/laporan/export/excel?format=xlsx')->assertStatus(200);
+    }
 }
