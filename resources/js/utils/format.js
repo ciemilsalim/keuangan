@@ -47,6 +47,15 @@ export const STAGE_STATUS_META = {
     'Completed': { label: 'Selesai', badge: 'bg-emerald-100 text-emerald-800' },
 };
 
+export function formatPaginationLabel(label) {
+    if (!label) return '';
+    return String(label)
+        .replace(/&laquo;\s*/g, '« ')
+        .replace(/\s*&raquo;/g, ' »')
+        .replace(/Previous/g, 'Sebelumnya')
+        .replace(/Next/g, 'Berikutnya');
+}
+
 export async function compressImageFile(file, maxWidth = 1600, quality = 0.82) {
     if (!file || !file.type.startsWith('image/')) return file;
     return new Promise((resolve) => {

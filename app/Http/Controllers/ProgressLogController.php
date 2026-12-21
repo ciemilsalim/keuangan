@@ -37,9 +37,11 @@ class ProgressLogController extends Controller
             $query->whereDate('log_date', '<=', $dateTo);
         }
 
+        $sort = $request->string('sort')->lower()->toString() === 'asc' ? 'asc' : 'desc';
+
         $logs = $query
-            ->orderByDesc('log_date')
-            ->orderByDesc('id')
+            ->orderBy('log_date', $sort)
+            ->orderBy('id', $sort)
             ->paginate(12)
             ->withQueryString()
             ->through(fn (ProgressLog $log) => [
@@ -49,13 +51,17 @@ class ProgressLogController extends Controller
                 'stage_status' => $log->stage?->status,
                 'log_date' => $log->log_date?->format('Y-m-d'),
                 'description' => $log->description,
+                'photo_paths' => $log->photo_paths ?? [],
                 'photos' => collect($log->photo_paths ?? [])->map(fn ($path) => asset('storage/' . $path))->values(),
             ]);
 
         return Inertia::render('Progress/Index', [
             'logs' => $logs,
             'stages' => $user->projectStages()->get(['id', 'name', 'status']),
-            'filters' => $request->only(['stage_id', 'date_from', 'date_to']),
+            'filters' => [
+                ...$request->only(['stage_id', 'date_from', 'date_to']),
+                'sort' => $sort,
+            ],
         ]);
     }
 
@@ -93,6 +99,57 @@ class ProgressLogController extends Controller
         ]);
 
         return back()->with('success', 'Dokumentasi progres berhasil disimpan.');
+    }
+
+    public function update(Request $request, ProgressLog $progressLog): RedirectResponse
+    {
+        $user = $request->user();
+        if ($progressLog->user_id !== $user->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'stage_id' => [
+                'required',
+                Rule::exists('project_stages', 'id')->where('user_id', $user->id),
+            ],
+            'log_date' => ['required', 'date'],
+            'description' => ['required', 'string', 'max:3000'],
+            'keep_photos' => ['nullable', 'array'],
+            'keep_photos.*' => ['string'],
+            'photos' => ['nullable', 'array', 'max:10'],
+            'photos.*' => ['image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+        ]);
+
+        $existing = $progressLog->photo_paths ?? [];
+        $keep = $request->has('keep_photos')
+            ? array_values(array_intersect($existing, $validated['keep_photos'] ?? []))
+            : $existing;
+
+        foreach (array_diff($existing, $keep) as $removedPath) {
+            $this->imageService->delete($removedPath);
+        }
+
+        if ($request->hasFile('photos')) {
+            foreach ($request->file('photos') as $photo) {
+                if (count($keep) >= 10) {
+                    break;
+                }
+                $keep[] = $this->imageService->storeCompressed(
+                    $photo,
+                    "progress/{$user->id}"
+                );
+            }
+        }
+
+        $progressLog->update([
+            'stage_id' => $validated['stage_id'],
+            'log_date' => $validated['log_date'],
+            'description' => $validated['description'],
+            'photo_paths' => $keep,
+        ]);
+
+        return back()->with('success', 'Dokumentasi progres berhasil diperbarui.');
     }
 
     public function destroy(Request $request, ProgressLog $progressLog): RedirectResponse

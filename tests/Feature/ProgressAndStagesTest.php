@@ -90,6 +90,52 @@ class ProgressAndStagesTest extends TestCase
         ]);
 
         $this->actingAs($intruder)->delete("/progres/{$log->id}")->assertStatus(403);
+        $this->actingAs($intruder)->post("/progres/{$log->id}", [
+            'stage_id' => $intruder->projectStages()->first()->id,
+            'log_date' => '2026-12-20',
+            'description' => 'Hijack',
+        ])->assertStatus(403);
         $this->actingAs($intruder)->delete("/tahapan/{$stage->id}")->assertStatus(403);
+    }
+
+    public function test_user_can_update_progress_log_and_stage_deletion_cleans_up_files(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create();
+        app(ProjectSetupService::class)->ensureInitialized($user);
+        $stage = $user->projectStages()->first();
+
+        $this->actingAs($user)->post('/progres', [
+            'stage_id' => $stage->id,
+            'log_date' => '2026-12-20',
+            'description' => 'Awal pengerjaan',
+            'photos' => [
+                UploadedFile::fake()->image('a.jpg', 600, 600),
+                UploadedFile::fake()->image('b.jpg', 600, 600),
+            ],
+        ])->assertRedirect();
+
+        $log = ProgressLog::first();
+        $firstPhoto = $log->photo_paths[0];
+        $secondPhoto = $log->photo_paths[1];
+
+        $this->actingAs($user)->post("/progres/{$log->id}", [
+            'stage_id' => $stage->id,
+            'log_date' => '2026-12-21',
+            'description' => 'Revisi deskripsi',
+            'keep_photos' => [$firstPhoto],
+        ])->assertRedirect();
+
+        Storage::disk('public')->assertExists($firstPhoto);
+        Storage::disk('public')->assertMissing($secondPhoto);
+        $this->assertDatabaseHas('progress_logs', [
+            'id' => $log->id,
+            'description' => 'Revisi deskripsi',
+        ]);
+
+        // Deleting stage must delete remaining stored photo
+        $this->actingAs($user)->delete("/tahapan/{$stage->id}")->assertRedirect();
+        Storage::disk('public')->assertMissing($firstPhoto);
     }
 }

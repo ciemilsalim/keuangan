@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProjectStage;
+use App\Services\ImageCompressionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,10 @@ use Illuminate\Validation\Rule;
 
 class ProjectStageController extends Controller
 {
+    public function __construct(
+        private readonly ImageCompressionService $imageService,
+    ) {}
+
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -79,7 +84,30 @@ class ProjectStageController extends Controller
             abort(403);
         }
 
-        $stage->delete();
+        $pathsToDelete = [];
+
+        DB::transaction(function () use ($stage, &$pathsToDelete) {
+            $stage->expenses()
+                ->whereNotNull('receipt_image_path')
+                ->pluck('receipt_image_path')
+                ->each(function (string $path) use (&$pathsToDelete) {
+                    $pathsToDelete[] = $path;
+                });
+
+            $stage->progressLogs()
+                ->get(['photo_paths'])
+                ->each(function ($log) use (&$pathsToDelete) {
+                    foreach ($log->photo_paths ?? [] as $path) {
+                        $pathsToDelete[] = $path;
+                    }
+                });
+
+            $stage->delete();
+        });
+
+        foreach ($pathsToDelete as $path) {
+            $this->imageService->delete($path);
+        }
 
         return back()->with('success', 'Tahapan proyek berhasil dihapus.');
     }

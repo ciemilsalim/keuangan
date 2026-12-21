@@ -42,6 +42,7 @@ class ReportController extends Controller
         $data = $this->buildReportData($user, $year);
         $expenses = $user->expenses()
             ->with('stage:id,name')
+            ->whereYear('transaction_date', $year)
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->get();
@@ -62,14 +63,16 @@ class ReportController extends Controller
     public function exportExcel(Request $request): BinaryFileResponse
     {
         $user = $request->user();
+        $year = $request->integer('year') ?: null;
         $format = $request->string('format')->lower()->toString() === 'csv'
             ? ExcelFormat::CSV
             : ExcelFormat::XLSX;
         $extension = $format === ExcelFormat::CSV ? 'csv' : 'xlsx';
 
-        $filename = 'laporan-pengeluaran-rumah-' . now()->format('Y-m-d') . '.' . $extension;
+        $suffix = $year ? (string) $year : now()->format('Y-m-d');
+        $filename = 'laporan-pengeluaran-rumah-' . $suffix . '.' . $extension;
 
-        return Excel::download(new ExpensesExport($user), $filename, $format);
+        return Excel::download(new ExpensesExport($user, $year), $filename, $format);
     }
 
     /**

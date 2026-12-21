@@ -92,7 +92,7 @@ export default function ReportsIndex({
                     </a>
 
                     <a
-                        href="/laporan/export/excel?format=xlsx"
+                        href={`/laporan/export/excel?format=xlsx&year=${year}`}
                         className="flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
                     >
                         <FileSpreadsheet className="h-4 w-4" />
@@ -100,7 +100,7 @@ export default function ReportsIndex({
                     </a>
 
                     <a
-                        href="/laporan/export/excel?format=csv"
+                        href={`/laporan/export/excel?format=csv&year=${year}`}
                         className="flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
                     >
                         <span>CSV</span>

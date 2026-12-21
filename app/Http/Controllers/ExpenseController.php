@@ -26,10 +26,11 @@ class ExpenseController extends Controller
         $query = $user->expenses()->with('stage:id,name');
 
         if ($search = $request->string('search')->trim()->toString()) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('vendor_name', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%");
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escaped) {
+                $q->where('title', 'like', "%{$escaped}%")
+                    ->orWhere('vendor_name', 'like', "%{$escaped}%")
+                    ->orWhere('notes', 'like', "%{$escaped}%");
             });
         }
 

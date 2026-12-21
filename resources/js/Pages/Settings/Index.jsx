@@ -177,9 +177,26 @@ export default function SettingsIndex({
 
                 {/* Stages Management */}
                 <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-3">
-                    <h2 className="text-base font-bold text-slate-900">
-                        Daftar Tahapan Pembangunan
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-base font-bold text-slate-900">
+                            Daftar Tahapan Pembangunan
+                        </h2>
+                        {(() => {
+                            const totalAllocated = stages.reduce((sum, s) => sum + (Number(s.budget_allocated) || 0), 0);
+                            const totalRab = Number(projectSetting?.total_budget) || 0;
+                            const overRab = totalRab > 0 && totalAllocated > totalRab;
+                            return (
+                                <span
+                                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                        overRab ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                                    }`}
+                                >
+                                    Total Alokasi Tahap: {formatRupiah(totalAllocated)}
+                                    {overRab ? ' (Melebihi RAB Awal)' : ''}
+                                </span>
+                            );
+                        })()}
+                    </div>
 
                     {/* Add New Stage */}
                     <form

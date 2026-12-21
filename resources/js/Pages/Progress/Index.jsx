@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowUpDown,
     Camera,
+    Edit3,
     ImagePlus,
     Plus,
     Trash2,
@@ -14,30 +15,64 @@ import {
     STAGE_STATUS_META,
     compressImageFile,
     formatDateId,
+    formatPaginationLabel,
 } from '../../utils/format';
 
 export default function ProgressIndex({ logs, stages, filters }) {
     const [stageFilter, setStageFilter] = useState(filters?.stage_id || '');
-    const [beforeAfterOrder, setBeforeAfterOrder] = useState(false);
+    const sortOrder = filters?.sort === 'asc' ? 'asc' : 'desc';
     const [modalOpen, setModalOpen] = useState(false);
+    const [editingLog, setEditingLog] = useState(null);
     const [lightboxSrc, setLightboxSrc] = useState(null);
     const [previewUrls, setPreviewUrls] = useState([]);
     const [compressing, setCompressing] = useState(false);
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         stage_id: stages[0]?.id || '',
         log_date: new Date().toISOString().slice(0, 10),
         description: '',
+        keep_photos: [],
         photos: [],
     });
 
-    const handleStageFilter = (value) => {
-        setStageFilter(value);
-        router.get(
-            '/progres',
-            value ? { stage_id: value } : {},
-            { preserveState: true, replace: true }
+    const openCreateModal = () => {
+        clearErrors();
+        setEditingLog(null);
+        setData({
+            stage_id: stages[0]?.id || '',
+            log_date: new Date().toISOString().slice(0, 10),
+            description: '',
+            keep_photos: [],
+            photos: [],
+        });
+        setPreviewUrls([]);
+        setModalOpen(true);
+    };
+
+    const openEditModal = (log) => {
+        clearErrors();
+        setEditingLog(log);
+        setData({
+            stage_id: log.stage_id,
+            log_date: log.log_date,
+            description: log.description,
+            keep_photos: log.photo_paths || [],
+            photos: [],
+        });
+        setPreviewUrls([]);
+        setModalOpen(true);
+    };
+
+    const applyFilter = (overrides = {}) => {
+        const params = {
+            stage_id: stageFilter,
+            sort: sortOrder,
+            ...overrides,
+        };
+        const clean = Object.fromEntries(
+            Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
         );
+        router.get('/progres', clean, { preserveState: true, replace: true });
     };
 
     const handleMultiPhotoChange = async (e) => {
@@ -50,14 +85,23 @@ export default function ProgressIndex({ logs, stages, filters }) {
         setCompressing(false);
     };
 
+    const removeExistingPhoto = (path) => {
+        setData(
+            'keep_photos',
+            (data.keep_photos || []).filter((p) => p !== path)
+        );
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
-        post('/progres', {
+        const url = editingLog ? `/progres/${editingLog.id}` : '/progres';
+        post(url, {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 reset();
                 setPreviewUrls([]);
+                setEditingLog(null);
                 setModalOpen(false);
             },
         });
@@ -67,8 +111,6 @@ export default function ProgressIndex({ logs, stages, filters }) {
         if (!confirm('Hapus catatan progres ini?')) return;
         router.delete(`/progres/${log.id}`, { preserveScroll: true });
     };
-
-    const displayedLogs = beforeAfterOrder ? [...logs.data].reverse() : logs.data;
 
     return (
         <AppLayout>
@@ -86,7 +128,7 @@ export default function ProgressIndex({ logs, stages, filters }) {
 
                 <button
                     type="button"
-                    onClick={() => setModalOpen(true)}
+                    onClick={openCreateModal}
                     className="flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
                 >
                     <Plus className="h-4 w-4" />
@@ -98,7 +140,10 @@ export default function ProgressIndex({ logs, stages, filters }) {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
                 <select
                     value={stageFilter}
-                    onChange={(e) => handleStageFilter(e.target.value)}
+                    onChange={(e) => {
+                        setStageFilter(e.target.value);
+                        applyFilter({ stage_id: e.target.value });
+                    }}
                     className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold sm:max-w-xs"
                 >
                     <option value="">Semua Tahap Proyek</option>
@@ -111,20 +156,20 @@ export default function ProgressIndex({ logs, stages, filters }) {
 
                 <button
                     type="button"
-                    onClick={() => setBeforeAfterOrder((v) => !v)}
+                    onClick={() => applyFilter({ sort: sortOrder === 'desc' ? 'asc' : 'desc' })}
                     className={`flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition ${
-                        beforeAfterOrder
+                        sortOrder === 'asc'
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                             : 'border-slate-300 bg-white text-slate-700'
                     }`}
                 >
                     <ArrowUpDown className="h-4 w-4" />
-                    <span>{beforeAfterOrder ? 'Urutan: Awal → Akhir (Before-After)' : 'Urutan: Terbaru'}</span>
+                    <span>{sortOrder === 'asc' ? 'Urutan: Awal → Akhir (Before-After)' : 'Urutan: Terbaru'}</span>
                 </button>
             </div>
 
             {/* Timeline Feed */}
-            {displayedLogs.length === 0 ? (
+            {logs.data.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
                     <Camera className="mx-auto mb-2 h-10 w-10 text-slate-300" />
                     <p className="text-sm font-semibold text-slate-600">Belum ada dokumentasi progres.</p>
@@ -134,7 +179,7 @@ export default function ProgressIndex({ logs, stages, filters }) {
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {displayedLogs.map((log) => {
+                    {logs.data.map((log) => {
                         const statusMeta = STAGE_STATUS_META[log.stage_status] || STAGE_STATUS_META.Pending;
                         return (
                             <article
@@ -155,14 +200,24 @@ export default function ProgressIndex({ logs, stages, filters }) {
                                             {formatDateId(log.log_date)}
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDelete(log)}
-                                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-rose-600 hover:bg-rose-50"
-                                        title="Hapus Log"
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </button>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditModal(log)}
+                                            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                            title="Edit Log"
+                                        >
+                                            <Edit3 className="h-4 w-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDelete(log)}
+                                            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-rose-600 hover:bg-rose-50"
+                                            title="Hapus Log"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <p className="text-sm leading-relaxed text-slate-700">{log.description}</p>
@@ -194,31 +249,39 @@ export default function ProgressIndex({ logs, stages, filters }) {
             {/* Pagination */}
             {logs.links?.length > 3 && (
                 <div className="mt-5 flex flex-wrap justify-center gap-1.5">
-                    {logs.links.map((link, idx) => (
-                        <Link
-                            key={idx}
-                            href={link.url || '#'}
-                            preserveState
-                            className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                                link.active
-                                    ? 'bg-emerald-600 text-white'
-                                    : link.url
-                                      ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                      : 'cursor-not-allowed bg-slate-100 text-slate-400'
-                            }`}
-                            dangerouslySetInnerHTML={{ __html: link.label }}
-                        />
-                    ))}
+                    {logs.links.map((link, idx) =>
+                        link.url ? (
+                            <Link
+                                key={idx}
+                                href={link.url}
+                                preserveState
+                                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                                    link.active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                            >
+                                {formatPaginationLabel(link.label)}
+                            </Link>
+                        ) : (
+                            <span
+                                key={idx}
+                                className="cursor-not-allowed rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400"
+                            >
+                                {formatPaginationLabel(link.label)}
+                            </span>
+                        )
+                    )}
                 </div>
             )}
 
-            {/* Upload Progress Modal */}
+            {/* Create/Edit Progress Modal */}
             {modalOpen && (
                 <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs sm:items-center sm:p-4">
                     <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6">
                         <div className="mb-4 flex items-center justify-between">
                             <h2 className="text-lg font-bold text-slate-900">
-                                Tambah Dokumentasi Progres
+                                {editingLog ? 'Edit Dokumentasi Progres' : 'Tambah Dokumentasi Progres'}
                             </h2>
                             <button
                                 type="button"
@@ -283,9 +346,36 @@ export default function ProgressIndex({ logs, stages, filters }) {
                                 )}
                             </div>
 
+                            {editingLog && (data.keep_photos || []).length > 0 && (
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        Foto Tersimpan
+                                    </label>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {data.keep_photos.map((path, idx) => (
+                                            <div key={path} className="relative">
+                                                <img
+                                                    src={`/storage/${path}`}
+                                                    alt={`Foto #${idx + 1}`}
+                                                    className="aspect-square w-full rounded-xl border border-slate-200 object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeExistingPhoto(path)}
+                                                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white shadow"
+                                                    title="Hapus Foto"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             <div>
                                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                                    Import Multi-Foto Progres (Maks 10 foto)
+                                    {editingLog ? 'Tambah Foto Baru (Maks 10 total)' : 'Import Multi-Foto Progres (Maks 10 foto)'}
                                 </label>
                                 <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50">
                                     <ImagePlus className="h-4 w-4 text-emerald-600" />
@@ -329,7 +419,7 @@ export default function ProgressIndex({ logs, stages, filters }) {
                                     disabled={processing || compressing}
                                     className="min-h-[46px] flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                                 >
-                                    {processing ? 'Mengunggah...' : 'Simpan Progres'}
+                                    {processing ? 'Menyimpan...' : editingLog ? 'Simpan Perubahan' : 'Simpan Progres'}
                                 </button>
                             </div>
                         </form>

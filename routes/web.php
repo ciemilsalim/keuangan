@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/progres', [ProgressLogController::class, 'index'])->name('progress.index');
     Route::post('/progres', [ProgressLogController::class, 'store'])->name('progress.store');
+    Route::post('/progres/{progressLog}', [ProgressLogController::class, 'update'])->name('progress.update');
     Route::delete('/progres/{progressLog}', [ProgressLogController::class, 'destroy'])->name('progress.destroy');
 
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');

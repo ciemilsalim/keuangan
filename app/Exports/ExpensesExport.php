@@ -7,22 +7,30 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class ExpensesExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
+class ExpensesExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithColumnFormatting
 {
     public function __construct(
         private readonly User $user,
+        private readonly ?int $year = null,
     ) {}
 
     public function collection(): Collection
     {
-        return $this->user->expenses()
+        $query = $this->user->expenses()
             ->with('stage:id,name')
             ->orderByDesc('transaction_date')
-            ->orderByDesc('id')
-            ->get();
+            ->orderByDesc('id');
+
+        if ($this->year !== null) {
+            $query->whereYear('transaction_date', $this->year);
+        }
+
+        return $query->get();
     }
 
     /**
@@ -57,6 +65,16 @@ class ExpensesExport implements FromCollection, WithHeadings, WithMapping, Shoul
             $expense->payment_method,
             $expense->vendor_name,
             $expense->notes ?? '',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function columnFormats(): array
+    {
+        return [
+            'E' => NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1,
         ];
     }
 }

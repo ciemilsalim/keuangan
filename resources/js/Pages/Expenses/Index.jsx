@@ -12,7 +12,7 @@ import { useState } from 'react';
 import AppLayout from '../../Components/AppLayout';
 import ExpenseFormModal from '../../Components/ExpenseFormModal';
 import ImageLightbox from '../../Components/ImageLightbox';
-import { CATEGORY_COLORS, formatDateId, formatRupiah } from '../../utils/format';
+import { CATEGORY_COLORS, formatDateId, formatPaginationLabel, formatRupiah } from '../../utils/format';
 
 export default function ExpensesIndex({
     expenses,
@@ -308,21 +308,29 @@ export default function ExpensesIndex({
             {/* Pagination */}
             {expenses.links?.length > 3 && (
                 <div className="mt-5 flex flex-wrap justify-center gap-1.5">
-                    {expenses.links.map((link, idx) => (
-                        <Link
-                            key={idx}
-                            href={link.url || '#'}
-                            preserveState
-                            className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                                link.active
-                                    ? 'bg-emerald-600 text-white'
-                                    : link.url
-                                      ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                      : 'cursor-not-allowed bg-slate-100 text-slate-400'
-                            }`}
-                            dangerouslySetInnerHTML={{ __html: link.label }}
-                        />
-                    ))}
+                    {expenses.links.map((link, idx) =>
+                        link.url ? (
+                            <Link
+                                key={idx}
+                                href={link.url}
+                                preserveState
+                                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                                    link.active
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                            >
+                                {formatPaginationLabel(link.label)}
+                            </Link>
+                        ) : (
+                            <span
+                                key={idx}
+                                className="cursor-not-allowed rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400"
+                            >
+                                {formatPaginationLabel(link.label)}
+                            </span>
+                        )
+                    )}
                 </div>
             )}
 
