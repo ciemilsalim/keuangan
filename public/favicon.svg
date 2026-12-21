@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <!-- House roof & body -->
+  <path d="M32 13L12 29.5V50a2 2 0 0 0 2 2h36a2 2 0 0 0 2-2V29.5L32 13Z" fill="#ffffff" fill-opacity="0.18"/>
+  <path d="M10 30L32 12l22 18" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M16 27v21a2 2 0 0 0 2 2h28a2 2 0 0 0 2-2V27" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Rising finance/progress bars inside house -->
+  <rect x="23" y="37" width="4.5" height="8" rx="1.5" fill="#ffffff"/>
+  <rect x="29.75" y="32" width="4.5" height="13" rx="1.5" fill="#ffffff"/>
+  <rect x="36.5" y="27" width="4.5" height="18" rx="1.5" fill="#fde68a"/>
+</svg>
